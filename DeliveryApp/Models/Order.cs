@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+
+namespace DeliveryApp.Models
+{
+    public class Order
+    {
+        public int Id { get; private set; }
+        public Sender Sender { get; private set; }
+        public Receiver Receiver { get; private set; }
+        public Address PickupAddress { get; private set; }
+        public Address DeliveryAddress { get; private set; }
+        public Courier? Courier { get; private set; }
+        public OrderStatus Status { get; private set; }
+        public double Weight { get; private set; }
+        public double Distance { get; private set; }
+        public decimal DeliveryCost { get; private set; }
+        public DateTime CreatedAt { get; private set; }
+        public List<OrderHistoryEntry> History { get; private set; } = new List<OrderHistoryEntry>();
+
+        public Order(int id, Sender sender, Receiver receiver,
+                     Address pickupAddress, Address deliveryAddress,
+                     double weight, double distance)
+        {
+            if (id <= 0)
+                throw new ArgumentException("Id заказа должен быть положительным.");
+            if (sender == null)
+                throw new ArgumentNullException(nameof(sender));
+            if (receiver == null)
+                throw new ArgumentNullException(nameof(receiver));
+            if (pickupAddress == null)
+                throw new ArgumentNullException(nameof(pickupAddress));
+            if (deliveryAddress == null)
+                throw new ArgumentNullException(nameof(deliveryAddress));
+            if (weight <= 0)
+                throw new ArgumentException("Вес должен быть больше нуля.");
+            if (distance <= 0)
+                throw new ArgumentException("Расстояние должно быть больше нуля.");
+
+            Id = id;
+            Sender = sender;
+            Receiver = receiver;
+            PickupAddress = pickupAddress;
+            DeliveryAddress = deliveryAddress;
+            Weight = weight;
+            Distance = distance;
+            Status = OrderStatus.Created;
+            CreatedAt = DateTime.Now;
+            DeliveryCost = 0m;
+
+            History.Add(new OrderHistoryEntry(OrderStatus.Created, "Заказ создан"));
+        }
+
+        public bool AssignCourier(Courier courier)
+        {
+            if (courier == null)
+                throw new ArgumentNullException(nameof(courier));
+            if (!courier.IsAvailable)
+                return false;
+
+            Courier = courier;
+            courier.SetAvailability(false);
+            ChangeStatus(OrderStatus.Assigned, $"Курьер назначен: {courier.Name}");
+            return true;
+        }
+
+        public void ChangeStatus(OrderStatus newStatus, string comment)
+        {
+            Status = newStatus;
+            History.Add(new OrderHistoryEntry(newStatus, comment));
+
+            if ((newStatus == OrderStatus.Delivered || newStatus == OrderStatus.Cancelled) && Courier != null)
+            {
+                Courier.SetAvailability(true);
+            }
+        }
+
+        public void SetDeliveryCost(decimal cost)
+        {
+            if (cost < 0)
+                throw new ArgumentException("Стоимость доставки не может быть отрицательной.");
+            DeliveryCost = cost;
+        }
+    }
+}
