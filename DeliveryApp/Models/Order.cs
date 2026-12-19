@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace DeliveryApp.Models
 {
@@ -52,6 +53,29 @@ namespace DeliveryApp.Models
             History.Add(new OrderHistoryEntry(OrderStatus.Created, "Заказ создан"));
         }
 
+        [JsonConstructor]
+        public Order(int id, Sender sender, Receiver receiver,
+                     Address pickupAddress, Address deliveryAddress,
+                     Courier? courier, OrderStatus status,
+                     double weight, double distance,
+                     decimal deliveryCost, string pricingType,
+                     DateTime createdAt, List<OrderHistoryEntry>? history)
+        {
+            Id = id;
+            Sender = sender;
+            Receiver = receiver;
+            PickupAddress = pickupAddress;
+            DeliveryAddress = deliveryAddress;
+            Courier = courier;
+            Status = status;
+            Weight = weight;
+            Distance = distance;
+            DeliveryCost = deliveryCost;
+            PricingType = pricingType ?? "";
+            CreatedAt = createdAt;
+            History = history ?? new List<OrderHistoryEntry>();
+        }
+
         public bool AssignCourier(Courier courier)
         {
             if (courier == null)
@@ -67,9 +91,7 @@ namespace DeliveryApp.Models
                 return false;
 
             if (Courier != null)
-            {
                 Courier.SetAvailability(true);
-            }
 
             Courier = courier;
             courier.SetAvailability(false);
@@ -77,8 +99,11 @@ namespace DeliveryApp.Models
             return true;
         }
 
-        public void ChangeStatus(OrderStatus newStatus, string comment)
+        public bool ChangeStatus(OrderStatus newStatus, string comment)
         {
+            if (Status == OrderStatus.Delivered || Status == OrderStatus.Cancelled)
+                return false;
+
             Status = newStatus;
             History.Add(new OrderHistoryEntry(newStatus, comment));
 
@@ -86,6 +111,8 @@ namespace DeliveryApp.Models
             {
                 Courier.SetAvailability(true);
             }
+
+            return true;
         }
 
         public void SetDeliveryCost(decimal cost, string pricingType)

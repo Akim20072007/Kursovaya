@@ -70,8 +70,7 @@ namespace DeliveryApp.Services
             if (order == null)
                 return false;
 
-            order.ChangeStatus(newStatus, comment);
-            return true;
+            return order.ChangeStatus(newStatus, comment);
         }
 
         public void CalculateDeliveryCost(int orderId, DeliveryPricing pricing, string pricingType)
