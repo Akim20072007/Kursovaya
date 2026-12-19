@@ -1,3 +1,5 @@
+using System;
+
 namespace DeliveryApp.Services
 {
     public class StandardPricing : DeliveryPricing
@@ -10,7 +12,8 @@ namespace DeliveryApp.Services
             decimal perKm = 10m;
             decimal perKg = 20m;
 
-            return baseRate + (decimal)distance * perKm + (decimal)weight * perKg;
+            decimal cost = baseRate + (decimal)distance * perKm + (decimal)weight * perKg;
+            return Math.Round(cost, 2);
         }
     }
 }

@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using DeliveryApp.Models;
+
+namespace DeliveryApp.Services
+{
+    public class DeliveryService
+    {
+        private readonly List<Order> _orders = new List<Order>();
+        private readonly List<Courier> _couriers = new List<Courier>();
+
+        private int _nextOrderId = 1;
+        private int _nextCourierId = 1;
+
+        public IReadOnlyList<Order> Orders => _orders.AsReadOnly();
+        public IReadOnlyList<Courier> Couriers => _couriers.AsReadOnly();
+
+        public Courier AddCourier(string name, string phone, string vehicleType)
+        {
+            Courier courier = new Courier(_nextCourierId, name, phone, vehicleType);
+            _nextCourierId++;
+            _couriers.Add(courier);
+            return courier;
+        }
+
+        public Order RegisterOrder(Sender sender, Receiver receiver,
+                                   Address pickupAddress, Address deliveryAddress,
+                                   double weight, double distance)
+        {
+            Order order = new Order(_nextOrderId, sender, receiver, pickupAddress, deliveryAddress, weight, distance);
+            _nextOrderId++;
+            _orders.Add(order);
+            return order;
+        }
+
+        public Order? GetOrderById(int id)
+        {
+            foreach (Order order in _orders)
+            {
+                if (order.Id == id)
+                    return order;
+            }
+            return null;
+        }
+
+        public Courier? GetCourierById(int id)
+        {
+            foreach (Courier courier in _couriers)
+            {
+                if (courier.Id == id)
+                    return courier;
+            }
+            return null;
+        }
+
+        public bool AssignCourier(int orderId, int courierId)
+        {
+            Order? order = GetOrderById(orderId);
+            Courier? courier = GetCourierById(courierId);
+
+            if (order == null || courier == null)
+                return false;
+
+            return order.AssignCourier(courier);
+        }
+
+        public bool ChangeOrderStatus(int orderId, OrderStatus newStatus, string comment)
+        {
+            Order? order = GetOrderById(orderId);
+            if (order == null)
+                return false;
+
+            order.ChangeStatus(newStatus, comment);
+            return true;
+        }
+
+        public void CalculateDeliveryCost(int orderId, DeliveryPricing pricing, string pricingType)
+        {
+            Order? order = GetOrderById(orderId);
+            if (order == null)
+                throw new ArgumentException("Заказ с таким Id не найден.");
+            if (pricing == null)
+                throw new ArgumentNullException(nameof(pricing));
+
+            decimal cost = pricing.CalculateCost(order.Weight, order.Distance);
+            order.SetDeliveryCost(cost, pricingType);
+        }
+
+        public IReadOnlyList<OrderHistoryEntry> GetOrderHistory(int orderId)
+        {
+            Order? order = GetOrderById(orderId);
+            if (order == null)
+                throw new ArgumentException("Заказ с таким Id не найден.");
+
+            return order.History.AsReadOnly();
+        }
+
+        public void LoadData(List<Order> orders, List<Courier> couriers)
+        {
+            _orders.Clear();
+            _couriers.Clear();
+
+            if (couriers != null)
+                _couriers.AddRange(couriers);
+
+            if (orders != null)
+                _orders.AddRange(orders);
+
+            RecalculateNextIds();
+            SynchronizeCourierReferences();
+        }
+
+        private void RecalculateNextIds()
+        {
+            _nextOrderId = 1;
+            foreach (Order order in _orders)
+            {
+                if (order.Id >= _nextOrderId)
+                    _nextOrderId = order.Id + 1;
+            }
+
+            _nextCourierId = 1;
+            foreach (Courier courier in _couriers)
+            {
+                if (courier.Id >= _nextCourierId)
+                    _nextCourierId = courier.Id + 1;
+            }
+        }
+
+        public void SynchronizeCourierReferences()
+        {
+            foreach (Order order in _orders)
+            {
+                if (order.Courier != null)
+                {
+                    Courier? actual = GetCourierById(order.Courier.Id);
+                    order.AttachCourier(actual);
+                }
+            }
+        }
+    }
+}

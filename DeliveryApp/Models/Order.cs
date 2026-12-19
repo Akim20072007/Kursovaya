@@ -15,6 +15,7 @@ namespace DeliveryApp.Models
         public double Weight { get; private set; }
         public double Distance { get; private set; }
         public decimal DeliveryCost { get; private set; }
+        public string PricingType { get; private set; } = "";
         public DateTime CreatedAt { get; private set; }
         public List<OrderHistoryEntry> History { get; private set; } = new List<OrderHistoryEntry>();
 
@@ -55,8 +56,20 @@ namespace DeliveryApp.Models
         {
             if (courier == null)
                 throw new ArgumentNullException(nameof(courier));
+
+            if (Status == OrderStatus.Delivered || Status == OrderStatus.Cancelled)
+                return false;
+
+            if (Courier == courier)
+                return true;
+
             if (!courier.IsAvailable)
                 return false;
+
+            if (Courier != null)
+            {
+                Courier.SetAvailability(true);
+            }
 
             Courier = courier;
             courier.SetAvailability(false);
@@ -75,11 +88,20 @@ namespace DeliveryApp.Models
             }
         }
 
-        public void SetDeliveryCost(decimal cost)
+        public void SetDeliveryCost(decimal cost, string pricingType)
         {
             if (cost < 0)
                 throw new ArgumentException("Стоимость доставки не может быть отрицательной.");
+            if (string.IsNullOrWhiteSpace(pricingType))
+                throw new ArgumentException("Тип тарифа не может быть пустым.");
+
             DeliveryCost = cost;
+            PricingType = pricingType;
+        }
+
+        public void AttachCourier(Courier? courier)
+        {
+            Courier = courier;
         }
     }
 }
