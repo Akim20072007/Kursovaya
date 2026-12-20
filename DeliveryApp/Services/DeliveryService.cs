@@ -11,9 +11,24 @@ namespace DeliveryApp.Services
 
         private int _nextOrderId = 1;
         private int _nextCourierId = 1;
+        private int _nextPersonId = 1;
 
         public IReadOnlyList<Order> Orders => _orders.AsReadOnly();
         public IReadOnlyList<Courier> Couriers => _couriers.AsReadOnly();
+
+        public Sender CreateSender(string name, string phone)
+        {
+            Sender sender = new Sender(_nextPersonId, name, phone);
+            _nextPersonId++;
+            return sender;
+        }
+
+        public Receiver CreateReceiver(string name, string phone)
+        {
+            Receiver receiver = new Receiver(_nextPersonId, name, phone);
+            _nextPersonId++;
+            return receiver;
+        }
 
         public Courier AddCourier(string name, string phone, string vehicleType)
         {
@@ -112,10 +127,16 @@ namespace DeliveryApp.Services
         private void RecalculateNextIds()
         {
             _nextOrderId = 1;
+            _nextPersonId = 1;
+
             foreach (Order order in _orders)
             {
                 if (order.Id >= _nextOrderId)
                     _nextOrderId = order.Id + 1;
+                if (order.Sender.Id >= _nextPersonId)
+                    _nextPersonId = order.Sender.Id + 1;
+                if (order.Receiver.Id >= _nextPersonId)
+                    _nextPersonId = order.Receiver.Id + 1;
             }
 
             _nextCourierId = 1;
