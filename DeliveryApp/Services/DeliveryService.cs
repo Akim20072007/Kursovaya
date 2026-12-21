@@ -109,6 +109,121 @@ namespace DeliveryApp.Services
             return order.History.AsReadOnly();
         }
 
+        public List<Order> FilterByStatus(OrderStatus status)
+        {
+            List<Order> result = new List<Order>();
+            foreach (Order order in _orders)
+            {
+                if (order.Status == status)
+                    result.Add(order);
+            }
+            return result;
+        }
+
+        public List<Order> FilterByCourier(int courierId)
+        {
+            List<Order> result = new List<Order>();
+            foreach (Order order in _orders)
+            {
+                if (order.Courier != null && order.Courier.Id == courierId)
+                    result.Add(order);
+            }
+            return result;
+        }
+
+        public List<Order> FilterByTariff(string tariff)
+        {
+            List<Order> result = new List<Order>();
+            if (string.IsNullOrWhiteSpace(tariff))
+                return result;
+
+            string query = tariff.ToLowerInvariant();
+            foreach (Order order in _orders)
+            {
+                if (order.PricingType.ToLowerInvariant() == query)
+                    result.Add(order);
+            }
+            return result;
+        }
+
+        public List<Order> SearchByPersonName(string query)
+        {
+            List<Order> result = new List<Order>();
+            if (string.IsNullOrWhiteSpace(query))
+                return result;
+
+            string lower = query.ToLowerInvariant();
+            foreach (Order order in _orders)
+            {
+                string senderName = order.Sender.Name.ToLowerInvariant();
+                string receiverName = order.Receiver.Name.ToLowerInvariant();
+                if (senderName.Contains(lower) || receiverName.Contains(lower))
+                    result.Add(order);
+            }
+            return result;
+        }
+
+        public List<Order> SearchByAddress(string query)
+        {
+            List<Order> result = new List<Order>();
+            if (string.IsNullOrWhiteSpace(query))
+                return result;
+
+            string lower = query.ToLowerInvariant();
+            foreach (Order order in _orders)
+            {
+                string pickup = order.PickupAddress.GetFullAddress().ToLowerInvariant();
+                string delivery = order.DeliveryAddress.GetFullAddress().ToLowerInvariant();
+                if (pickup.Contains(lower) || delivery.Contains(lower))
+                    result.Add(order);
+            }
+            return result;
+        }
+
+        public List<Order> SortByCost(bool ascending)
+        {
+            List<Order> result = new List<Order>(_orders);
+            for (int i = 0; i < result.Count - 1; i++)
+            {
+                for (int j = 0; j < result.Count - i - 1; j++)
+                {
+                    bool swap = ascending
+                        ? result[j].DeliveryCost > result[j + 1].DeliveryCost
+                        : result[j].DeliveryCost < result[j + 1].DeliveryCost;
+
+                    if (swap)
+                    {
+                        Order temp = result[j];
+                        result[j] = result[j + 1];
+                        result[j + 1] = temp;
+                    }
+                }
+            }
+            return result;
+        }
+
+        public List<Order> SortByDate(bool ascending)
+        {
+            List<Order> result = new List<Order>(_orders);
+            for (int i = 0; i < result.Count - 1; i++)
+            {
+                for (int j = 0; j < result.Count - i - 1; j++)
+                {
+                    bool swap = ascending
+                        ? result[j].CreatedAt > result[j + 1].CreatedAt
+                        : result[j].CreatedAt < result[j + 1].CreatedAt;
+
+                    if (swap)
+                    {
+                        Order temp = result[j];
+                        result[j] = result[j + 1];
+                        result[j + 1] = temp;
+                    }
+                }
+            }
+            return result;
+        }
+
         public void LoadData(List<Order> orders, List<Courier> couriers)
         {
             _orders.Clear();

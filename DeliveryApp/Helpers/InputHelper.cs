@@ -84,7 +84,7 @@ namespace DeliveryApp.Helpers
                 if (Enum.TryParse<OrderStatus>(trimmed, true, out OrderStatus status) && Enum.IsDefined(typeof(OrderStatus), status))
                     return status;
 
-                Console.WriteLine("Ошибка: неизвестный статус. Доступны: Created, Assigned, PickedUp, InTransit, Delivered, Cancelled.");
+                Console.WriteLine("Ошибка: неизвестный статус. Доступны: Created (создан), Assigned (назначен курьер), PickedUp (забран), InTransit (в пути), Delivered (доставлен), Cancelled (отменён).");
             }
         }
 

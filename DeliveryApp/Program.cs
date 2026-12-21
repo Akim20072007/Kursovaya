@@ -14,6 +14,7 @@ namespace DeliveryApp
         static void Main(string[] args)
         {
             Console.WriteLine("Система управления доставкой заказов запущена.");
+            Console.WriteLine("Введите help для списка команд.");
 
             DeliveryService service = new DeliveryService();
             JsonStorage.LoadData(service, StateFilePath);
@@ -33,7 +34,10 @@ namespace DeliveryApp
 
                 string command = input.Trim().ToLowerInvariant();
                 if (string.IsNullOrWhiteSpace(command))
+                {
+                    Console.WriteLine("Введите help для списка команд.");
                     continue;
+                }
 
                 try
                 {
@@ -49,7 +53,7 @@ namespace DeliveryApp
                             AddOrder(service);
                             break;
                         case "list-orders":
-                            ShowOrders(service);
+                            ShowOrdersList(service.Orders);
                             break;
                         case "list-couriers":
                             ShowCouriers(service);
@@ -62,6 +66,33 @@ namespace DeliveryApp
                             break;
                         case "history":
                             ShowHistory(service);
+                            break;
+                        case "filter-status":
+                            FilterByStatus(service);
+                            break;
+                        case "filter-courier":
+                            FilterByCourier(service);
+                            break;
+                        case "filter-tariff":
+                            FilterByTariff(service);
+                            break;
+                        case "search-name":
+                            SearchByName(service);
+                            break;
+                        case "search-address":
+                            SearchByAddress(service);
+                            break;
+                        case "sort-cost-asc":
+                            ShowOrdersList(service.SortByCost(true));
+                            break;
+                        case "sort-cost-desc":
+                            ShowOrdersList(service.SortByCost(false));
+                            break;
+                        case "sort-date-asc":
+                            ShowOrdersListWithDate(service.SortByDate(true));
+                            break;
+                        case "sort-date-desc":
+                            ShowOrdersListWithDate(service.SortByDate(false));
                             break;
                         case "save":
                             JsonStorage.SaveData(service, StateFilePath);
@@ -76,11 +107,24 @@ namespace DeliveryApp
                             break;
                     }
                 }
+                catch (OperationCanceledException)
+                {
+                    Console.WriteLine("Ввод отменён.");
+                }
                 catch (Exception ex)
                 {
                     Console.WriteLine($"Ошибка: {ex.Message}");
                 }
             }
+        }
+
+        static string Truncate(string value, int maxLength)
+        {
+            if (string.IsNullOrEmpty(value))
+                return "";
+            if (value.Length <= maxLength)
+                return value;
+            return value.Substring(0, maxLength);
         }
 
         static void ShowHelp()
@@ -94,6 +138,15 @@ namespace DeliveryApp
             Console.WriteLine("  assign-courier - назначить курьера на заказ");
             Console.WriteLine("  status - изменить статус заказа");
             Console.WriteLine("  history - история перемещения заказа");
+            Console.WriteLine("  filter-status - фильтр заказов по статусу");
+            Console.WriteLine("  filter-courier - фильтр заказов по курьеру");
+            Console.WriteLine("  filter-tariff - фильтр заказов по тарифу");
+            Console.WriteLine("  search-name - поиск по имени отправителя/получателя");
+            Console.WriteLine("  search-address - поиск по адресу");
+            Console.WriteLine("  sort-cost-asc - сортировка по стоимости (по возрастанию)");
+            Console.WriteLine("  sort-cost-desc - сортировка по стоимости (по убыванию)");
+            Console.WriteLine("  sort-date-asc - сортировка по дате (по возрастанию)");
+            Console.WriteLine("  sort-date-desc - сортировка по дате (по убыванию)");
             Console.WriteLine("  save - сохранить данные");
             Console.WriteLine("  exit - выход");
         }
@@ -148,15 +201,15 @@ namespace DeliveryApp
             {
                 case "express":
                     pricing = new ExpressPricing();
-                    pricingName = "Экспресс";
+                    pricingName = "express";
                     break;
                 case "oversized":
                     pricing = new OversizedPricing();
-                    pricingName = "Крупногабарит";
+                    pricingName = "oversized";
                     break;
                 default:
                     pricing = new StandardPricing();
-                    pricingName = "Стандарт";
+                    pricingName = "standard";
                     break;
             }
 
@@ -166,21 +219,66 @@ namespace DeliveryApp
             JsonStorage.SaveData(service, StateFilePath);
         }
 
-        static void ShowOrders(DeliveryService service)
+        static void ShowOrdersList(IReadOnlyList<Order> orders)
         {
-            if (service.Orders.Count == 0)
+            if (orders.Count == 0)
             {
                 Console.WriteLine("Заказов нет.");
                 return;
             }
 
-            Console.WriteLine($"{"Id",-4} | {"Отправитель",-20} | {"Получатель",-20} | {"Статус",-12} | {"Курьер",-15} | {"Стоимость",10} | {"Тариф",-15}");
-            Console.WriteLine(new string('-', 110));
+            Console.WriteLine($"{"Id",-4} | {"Отправитель",-12} | {"Получатель",-12} | {"Статус",-10} | {"Курьер",-12} | {"Стоимость",9} | {"Тариф",-9}");
+            Console.WriteLine(new string('-', 85));
 
-            foreach (Order order in service.Orders)
+            foreach (Order order in orders)
             {
-                string courierName = order.Courier == null ? "-" : order.Courier.Name;
-                Console.WriteLine($"{order.Id,-4} | {order.Sender.Name,-20} | {order.Receiver.Name,-20} | {order.Status,-12} | {courierName,-15} | {order.DeliveryCost,10:F2} | {order.PricingType,-15}");
+                string courierName = order.Courier == null ? "-" : Truncate(order.Courier.Name, 12);
+                string senderName = Truncate(order.Sender.Name, 12);
+                string receiverName = Truncate(order.Receiver.Name, 12);
+
+                Console.WriteLine($"{order.Id,-4} | {senderName,-12} | {receiverName,-12} | {order.Status,-10} | {courierName,-12} | {order.DeliveryCost,9:F2} | {order.PricingType,-9}");
+            }
+        }
+
+        static void ShowOrdersListWithDate(IReadOnlyList<Order> orders)
+        {
+            if (orders.Count == 0)
+            {
+                Console.WriteLine("Заказов нет.");
+                return;
+            }
+
+            Console.WriteLine($"{"Id",-4} | {"Отправитель",-12} | {"Получатель",-12} | {"Статус",-10} | {"Стоимость",9} | {"Тариф",-9} | {"Дата",-12}");
+            Console.WriteLine(new string('-', 85));
+
+            foreach (Order order in orders)
+            {
+                string senderName = Truncate(order.Sender.Name, 12);
+                string receiverName = Truncate(order.Receiver.Name, 12);
+                string dateStr = order.CreatedAt.ToString("dd.MM.yy HH:mm");
+
+                Console.WriteLine($"{order.Id,-4} | {senderName,-12} | {receiverName,-12} | {order.Status,-10} | {order.DeliveryCost,9:F2} | {order.PricingType,-9} | {dateStr,-12}");
+            }
+        }
+
+        static void ShowOrdersListWithRoute(IReadOnlyList<Order> orders)
+        {
+            if (orders.Count == 0)
+            {
+                Console.WriteLine("Заказов нет.");
+                return;
+            }
+
+            Console.WriteLine($"{"Id",-4} | {"Отправитель",-12} | {"Получатель",-12} | {"Статус",-10} | {"Стоимость",9} | {"Тариф",-9} | Маршрут");
+            Console.WriteLine(new string('-', 85));
+
+            foreach (Order order in orders)
+            {
+                string senderName = Truncate(order.Sender.Name, 12);
+                string receiverName = Truncate(order.Receiver.Name, 12);
+                string route = $"{Truncate(order.PickupAddress.City, 8)} -> {Truncate(order.DeliveryAddress.City, 8)}";
+
+                Console.WriteLine($"{order.Id,-4} | {senderName,-12} | {receiverName,-12} | {order.Status,-10} | {order.DeliveryCost,9:F2} | {order.PricingType,-9} | {route}");
             }
         }
 
@@ -192,13 +290,17 @@ namespace DeliveryApp
                 return;
             }
 
-            Console.WriteLine($"{"Id",-4} | {"Имя",-20} | {"Телефон",-15} | {"Транспорт",-15} | {"Доступен",-10}");
-            Console.WriteLine(new string('-', 80));
+            Console.WriteLine($"{"Id",-4} | {"Имя",-15} | {"Телефон",-12} | {"Транспорт",-15} | {"Доступен",-8}");
+            Console.WriteLine(new string('-', 70));
 
             foreach (Courier courier in service.Couriers)
             {
+                string name = Truncate(courier.Name, 15);
+                string phone = Truncate(courier.Phone, 12);
+                string vehicle = Truncate(courier.VehicleType, 15);
                 string available = courier.IsAvailable ? "да" : "нет";
-                Console.WriteLine($"{courier.Id,-4} | {courier.Name,-20} | {courier.Phone,-15} | {courier.VehicleType,-15} | {available,-10}");
+
+                Console.WriteLine($"{courier.Id,-4} | {name,-15} | {phone,-12} | {vehicle,-15} | {available,-8}");
             }
         }
 
@@ -221,7 +323,7 @@ namespace DeliveryApp
         static void ChangeStatus(DeliveryService service)
         {
             int orderId = InputHelper.ReadPositiveInt("Введите Id заказа: ");
-            OrderStatus status = InputHelper.ReadStatus("Введите новый статус: ");
+            OrderStatus status = InputHelper.ReadStatus("Введите новый статус (Created/Assigned/PickedUp/InTransit/Delivered/Cancelled): ");
             string comment = InputHelper.ReadStringAllowEmpty("Комментарий (можно пусто): ");
 
             bool result = service.ChangeOrderStatus(orderId, status, comment);
@@ -251,13 +353,44 @@ namespace DeliveryApp
             Console.WriteLine($"Откуда:      {order.PickupAddress.GetFullAddress()}");
             Console.WriteLine($"Куда:        {order.DeliveryAddress.GetFullAddress()}");
             Console.WriteLine();
-            Console.WriteLine($"{"Дата",-20} | {"Статус",-12} | Комментарий");
+            Console.WriteLine($"{"Дата",-18} | {"Статус",-10} | Комментарий");
             Console.WriteLine(new string('-', 70));
 
             foreach (OrderHistoryEntry entry in order.History)
             {
-                Console.WriteLine($"{entry.ChangedAt,-20:dd.MM.yyyy HH:mm:ss} | {entry.Status,-12} | {entry.Comment}");
+                string comment = Truncate(entry.Comment, 40);
+                Console.WriteLine($"{entry.ChangedAt,-18:dd.MM.yyyy HH:mm} | {entry.Status,-10} | {comment}");
             }
+        }
+
+        static void FilterByStatus(DeliveryService service)
+        {
+            OrderStatus status = InputHelper.ReadStatus("Введите статус для фильтрации (Created/Assigned/PickedUp/InTransit/Delivered/Cancelled): ");
+            ShowOrdersList(service.FilterByStatus(status));
+        }
+
+        static void FilterByCourier(DeliveryService service)
+        {
+            int courierId = InputHelper.ReadPositiveInt("Введите Id курьера: ");
+            ShowOrdersList(service.FilterByCourier(courierId));
+        }
+
+        static void FilterByTariff(DeliveryService service)
+        {
+            string tariff = InputHelper.ReadNonEmptyString("Введите тариф (standard/express/oversized): ");
+            ShowOrdersList(service.FilterByTariff(tariff));
+        }
+
+        static void SearchByName(DeliveryService service)
+        {
+            string query = InputHelper.ReadNonEmptyString("Введите часть имени отправителя или получателя: ");
+            ShowOrdersList(service.SearchByPersonName(query));
+        }
+
+        static void SearchByAddress(DeliveryService service)
+        {
+            string query = InputHelper.ReadNonEmptyString("Введите часть адреса (город/улица): ");
+            ShowOrdersListWithRoute(service.SearchByAddress(query));
         }
     }
 }
